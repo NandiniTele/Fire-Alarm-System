@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fire Alarm System — Interactive Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      letter-spacing: 0.03em;
+    }
+    .badge.normal { background: rgba(34, 197, 94, 0.15); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge.alert { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.5); animation: pulse 1s infinite; }
+    .badge.error { background: rgba(245, 158, 11, 0.18); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.5); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .temp-display {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+    .temp-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+      margin-bottom: 14px;
+    }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.active { border-color: var(--blue); color: var(--blue); }
+
+    .hardware-list { display: flex; flex-direction: column; gap: 14px; }
+    .hw-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: #0f172a;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .hw-left { display: flex; align-items: center; gap: 12px; }
+    .led {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #334155;
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.6);
+      transition: all 0.2s;
+    }
+    .led.green-on { background: var(--green); box-shadow: 0 0 14px var(--green); }
+    .led.red-on { background: var(--red); box-shadow: 0 0 14px var(--red); }
+    .buzzer-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: #334155;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+    }
+    .buzzer-icon.on { background: var(--amber); color: #0f172a; box-shadow: 0 0 12px var(--amber); }
+    .hw-name { font-weight: 600; font-size: 0.92rem; }
+    .hw-pin { font-size: 0.78rem; color: var(--muted); }
+    .hw-state { font-weight: 700; font-size: 0.85rem; }
+
+    canvas {
+      width: 100%;
+      height: 170px;
+      background: #0f172a;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .serial {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      height: 190px;
+      overflow-y: auto;
+      font-family: Consolas, 'Courier New', monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+    .serial .warn { color: #f87171; font-weight: 600; }
+    .serial .ok { color: #4ade80; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Fire Alarm System Dashboard</h1>
+        <p>Arduino Uno &bull; NTC Temperature Sensor (A0) &bull; Threshold: 40.0 °C</p>
+      </div>
+      <div id="statusBadge" class="badge normal">STATUS: NORMAL</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Temperature Sensor (ntc1)</h2>
+        <div class="temp-display" id="tempValue">24.0 °C</div>
+        <div class="temp-sub">Analog Pin A0 &bull; Beta = 3950 &bull; Fire Threshold = 40.0 °C</div>
+        <input type="range" id="tempSlider" min="-10" max="100" step="0.5" value="24" />
+        <div class="presets">
+          <button onclick="setTemp(24)">Normal (24 °C)</button>
+          <button onclick="setTemp(35)">Warm (35 °C)</button>
+          <button onclick="setTemp(50)">Fire Alert (50 °C)</button>
+          <button onclick="triggerError()">Sensor Error</button>
+          <button id="soundBtn" onclick="toggleSound()">Sound: OFF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Outputs &amp; Indicators</h2>
+        <div class="hardware-list">
+          <div class="hw-item">
+            <div class="hw-left">
+              <div id="greenLed" class="led green-on"></div>
+              <div>
+                <div class="hw-name">Green LED (led2)</div>
+                <div class="hw-pin">Pin 6 &rarr; 220 Ω Resistor &rarr; GND</div>
+              </div>
+            </div>
+            <div id="greenState" class="hw-state" style="color: var(--green);">ON</div>
+          </div>
+
+          <div class="hw-item">
+            <div class="hw-left">
+              <div id="redLed" class="led"></div>
+              <div>
+                <div class="hw-name">Red LED (led1)</div>
+                <div class="hw-pin">Pin 7 &rarr; 220 Ω Resistor &rarr; GND</div>
+              </div>
+            </div>
+            <div id="redState" class="hw-state" style="color: var(--muted);">OFF</div>
+          </div>
+
+          <div class="hw-item">
+            <div class="hw-left">
+              <div id="buzzerIcon" class="buzzer-icon">♪</div>
+              <div>
+                <div class="hw-name">Buzzer (bz1)</div>
+                <div class="hw-pin">Pin 8 (1000 Hz tone) &rarr; GND</div>
+              </div>
+            </div>
+            <div id="buzzerState" class="hw-state" style="color: var(--muted);">OFF</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Live Temperature History</h2>
+        <canvas id="chart" width="500" height="170"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Serial Monitor (9600 baud)</h2>
+        <div id="serialLog" class="serial"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Hardware Wiring Reference (diagram.json)</h2>
+      <table>
+        <thead>
+          <tr><th>Component</th><th>ID</th><th>Arduino Pin</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>NTC Temperature Sensor</td><td>ntc1</td><td>A0, 5V, GND</td><td>Beta = 3950</td></tr>
+          <tr><td>Red LED</td><td>led1</td><td>Pin 7 &rarr; GND</td><td>220 Ω resistor (r1)</td></tr>
+          <tr><td>Green LED</td><td>led2</td><td>Pin 6 &rarr; GND</td><td>220 Ω resistor (r2)</td></tr>
+          <tr><td>Buzzer</td><td>bz1</td><td>Pin 8 &rarr; GND</td><td>1000 Hz alarm tone</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const FIRE_THRESHOLD = 40.0;
+    const slider = document.getElementById('tempSlider');
+    const tempValue = document.getElementById('tempValue');
+    const statusBadge = document.getElementById('statusBadge');
+    const greenLed = document.getElementById('greenLed');
+    const redLed = document.getElementById('redLed');
+    const buzzerIcon = document.getElementById('buzzerIcon');
+    const greenState = document.getElementById('greenState');
+    const redState = document.getElementById('redState');
+    const buzzerState = document.getElementById('buzzerState');
+    const serialLog = document.getElementById('serialLog');
+    const soundBtn = document.getElementById('soundBtn');
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+
+    let currentTemp = 24.0;
+    let sensorError = false;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let osc = null;
+    const history = Array(30).fill(24.0);
+
+    function logSerial(html) {
+      const line = document.createElement('div');
+      line.innerHTML = html;
+      serialLog.appendChild(line);
+      if (serialLog.children.length > 60) serialLog.removeChild(serialLog.firstChild);
+      serialLog.scrollTop = serialLog.scrollHeight;
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+      soundBtn.classList.toggle('active', soundEnabled);
+      updateBuzzerAudio();
+    }
+
+    function updateBuzzerAudio() {
+      const shouldBeep = soundEnabled && !sensorError && currentTemp >= FIRE_THRESHOLD;
+      if (shouldBeep && !osc) {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 1000;
+        gain.gain.value = 0.04;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+      } else if (!shouldBeep && osc) {
+        osc.stop();
+        osc.disconnect();
+        osc = null;
+      }
+    }
+
+    function setTemp(val) {
+      sensorError = false;
+      currentTemp = parseFloat(val);
+      slider.value = currentTemp;
+      updateUI();
+    }
+
+    function triggerError() {
+      sensorError = true;
+      updateUI();
+    }
+
+    function updateUI() {
+      if (sensorError) {
+        tempValue.textContent = 'ERR';
+        statusBadge.textContent = 'SENSOR ERROR';
+        statusBadge.className = 'badge error';
+        greenLed.className = 'led';
+        redLed.className = 'led';
+        buzzerIcon.className = 'buzzer-icon';
+        greenState.textContent = 'OFF'; greenState.style.color = 'var(--muted)';
+        redState.textContent = 'OFF'; redState.style.color = 'var(--muted)';
+        buzzerState.textContent = 'OFF'; buzzerState.style.color = 'var(--muted)';
+      } else {
+        tempValue.textContent = currentTemp.toFixed(1) + ' °C';
+        const isFire = currentTemp >= FIRE_THRESHOLD;
+        if (isFire) {
+          statusBadge.textContent = 'WARNING: FIRE ALERT';
+          statusBadge.className = 'badge alert';
+          greenLed.className = 'led';
+          redLed.className = 'led red-on';
+          buzzerIcon.className = 'buzzer-icon on';
+          greenState.textContent = 'OFF'; greenState.style.color = 'var(--muted)';
+          redState.textContent = 'ON'; redState.style.color = 'var(--red)';
+          buzzerState.textContent = 'ON (1000 Hz)'; buzzerState.style.color = 'var(--amber)';
+        } else {
+          statusBadge.textContent = 'STATUS: NORMAL';
+          statusBadge.className = 'badge normal';
+          greenLed.className = 'led green-on';
+          redLed.className = 'led';
+          buzzerIcon.className = 'buzzer-icon';
+          greenState.textContent = 'ON'; greenState.style.color = 'var(--green)';
+          redState.textContent = 'OFF'; redState.style.color = 'var(--muted)';
+          buzzerState.textContent = 'OFF'; buzzerState.style.color = 'var(--muted)';
+        }
+      }
+      updateBuzzerAudio();
+    }
+
+    function drawChart() {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Threshold line at 40°C (range -10 to 100)
+      const yThresh = h - ((FIRE_THRESHOLD + 10) / 110) * h;
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(0, yThresh);
+      ctx.lineTo(w, yThresh);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      history.forEach((val, i) => {
+        const x = (i / (history.length - 1)) * w;
+        const y = h - ((val + 10) / 110) * h;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    slider.addEventListener('input', (e) => setTemp(e.target.value));
+
+    logSerial('Fire Alarm System Initialized');
+    logSerial('--------------------------------');
+    updateUI();
+    drawChart();
+
+    setInterval(() => {
+      if (sensorError) {
+        logSerial('<span class="warn">Temperature sensor error</span>');
+      } else {
+        history.push(currentTemp);
+        history.shift();
+        drawChart();
+        logSerial(`Temperature: ${currentTemp.toFixed(2)} °C`);
+        if (currentTemp >= FIRE_THRESHOLD) {
+          logSerial('<span class="warn">WARNING: High Temperature Detected!</span>');
+          logSerial('<span class="warn">Fire Alert Activated!</span>');
+        } else {
+          logSerial('<span class="ok">Status: Normal</span>');
+        }
+      }
+      logSerial('--------------------------------');
+    }, 1000);
+  </script>
+</body>
+</html>
